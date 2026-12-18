@@ -1,0 +1,636 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="format-detection" content="telephone=no">
+<meta name="color-scheme" content="light">
+<title>メンバーズカード</title>
+<style>
+  /* 配色・文字の大きさ・字間・余白は Codex の「グレージュ・シグネチャー」案の明るい側の値(2026-12-18 ユーザー決定)。
+     カードの白い文字はコントラスト比 4.5 に届かない(2.7〜3.8)が、承知のうえでこの色にしている。色は濃くしない。
+     ダークモードの切り替えはしない。 */
+  :root {
+    color-scheme: light;
+    --paper: #faf8f5; --ink: #514943; --muted: #81766e; --line: #e7dfd7; --accent: #8d7664; --panel: #a68e7c;
+    --card-a: #af9986; --card-b: #967e6b; --gray-a: #a2a2a2; --gray-b: #878787;
+    --mincho: "Yu Mincho", "Hiragino Mincho ProN", serif;
+    --num: Georgia, serif;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif; font-size: 12px; line-height: 1.65;
+    background: var(--paper); color: var(--ink); min-height: 100vh;
+    padding: 32px 25px calc(12px + env(safe-area-inset-bottom));
+    display: flex; flex-direction: column; align-items: center;
+  }
+  .wrap { width: 100%; max-width: 330px; }
+  .view { display: none; }
+  .view.on { display: block; }
+  p, h1, h2 { margin: 0; }
+
+  /* ---- 見出し(院名と一言) */
+  .heading { text-align: center; margin-bottom: 31px; }
+  .heading .org { font-family: var(--mincho); font-size: 15px; font-weight: 400; letter-spacing: .5px; line-height: 1.8; overflow-wrap: anywhere; }
+  .heading .org-en { font: 7px Arial, sans-serif; letter-spacing: 2.2px; margin-top: 10px; margin-bottom: 30px; }
+  .heading h1 { font-family: var(--mincho); font-size: 21px; font-weight: 400; letter-spacing: 2px; line-height: 1.8; }
+  .heading h1:empty { display: none; }
+
+  /* ---- カード */
+  .card {
+    position: relative; overflow: hidden; border-radius: 9px; user-select: none; color: #fff;
+    background: linear-gradient(115deg, var(--card-a), var(--card-b));
+    padding: 23px 22px 0;
+  }
+  .card-head { display: flex; justify-content: space-between; align-items: center; gap: 9px; }
+  .card-head .en { font: 10px Georgia, serif; letter-spacing: 2px; }
+  .card-head .tier { display: block; font: 8px Arial, sans-serif; letter-spacing: 1.5px; margin-top: 8px; }
+  .card-head .tier:empty { display: none; }
+  /* 状態の札。有効は「● 有効」、期限切れは「期限切れ」(色だけでなく文字と●で分ける) */
+  .status { display: inline-block; flex-shrink: 0; padding: 2px 8px; font-size: 9px; font-weight: 400;
+    border-radius: 20px; background: transparent; border: 1px solid currentColor; color: inherit; opacity: .85; white-space: nowrap; }
+  .card.valid .status::before { content: "● "; }
+
+  .card-center { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin: 27px 0 30px; min-height: 80px; }
+  .benefit .lbl { font-size: 10px; letter-spacing: 1px; margin-bottom: 5px; }
+  .benefit .rate-row { display: flex; align-items: center; gap: 6px; line-height: 1; }
+  .benefit .rate { font-family: var(--num); font-weight: 400; font-size: 66px; letter-spacing: -2px; }
+  .benefit .pct { font: 23px Georgia, serif; }
+  .benefit .pct small { display: block; font: 10px Arial, sans-serif; letter-spacing: 2px; margin-top: 3px; }
+  .benefit-unknown { font-size: 12px; letter-spacing: 1px; line-height: 1.9; }
+  .logo { display: block; width: 110px; height: auto; object-fit: contain; filter: brightness(0) invert(1); transform: scale(1.15); }
+
+  .expiry, .now { display: flex; align-items: center; justify-content: space-between; gap: 7px;
+    margin: 0 -22px; padding: 16px 22px; border-top: 1px solid #ffffff40; }
+  .expiry .lbl, .now .lbl { font-size: 9px; letter-spacing: 1px; }
+  .expiry .date { font: 18px Georgia, serif; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
+  .expiry .until { font-size: 10px; margin-left: 4px; }
+  /* 出典に無い行。有効期限の行と同じ罫線・同じ大きさで、控えめに入れる */
+  .left { font-size: 10px; letter-spacing: .5px; line-height: 1.8; text-align: center; margin: 0 -22px; padding: 9px 14px;
+    border-top: 1px solid #ffffff40; }
+  .left:empty { display: none; }
+  .now { display: none; }  /* 日時・時計・確認時刻の行は出さない(2026-12-18 ユーザー決定)。再確認の処理はそのまま動く */
+  .now .side { text-align: left; }
+  .now .checked { font-size: 9px; letter-spacing: 1px; margin-top: 3px; opacity: .85; font-variant-numeric: tabular-nums; }
+  .now .val { text-align: right; }
+  .now .day { font-size: 10px; letter-spacing: .5px; }
+  .now .clock { font: 18px Georgia, serif; letter-spacing: 1px; font-variant-numeric: tabular-nums; line-height: 1.3; }
+  .clinic { font-size: 9px; letter-spacing: 1px; text-align: center; padding: 0 0 12px; }
+  .clinic:empty { display: none; }
+
+  /* 期限切れ: 無彩色の灰色、ロゴは薄く。割引率の位置に文字で「期限切れ」と出す(出典に無い状態) */
+  .card.expired { background: linear-gradient(115deg, var(--gray-a), var(--gray-b)); }
+  .card.expired .logo { opacity: .3; }
+  .expired-big { display: none; font-size: 40px; font-weight: 400; font-family: var(--mincho); letter-spacing: 3px; line-height: 1.2; white-space: nowrap; }
+  .card.expired .expired-big { display: block; }
+
+  /* 有効のときだけ、カードの上を光が流れる(静止画との区別用) */
+  .card.valid::after {
+    content: ""; position: absolute; top: 0; bottom: 0; left: -40%; width: 28%; pointer-events: none;
+    background: linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,.12), rgba(255,255,255,0));
+    animation: sweep 3.2s linear infinite;
+  }
+  @keyframes sweep { from { left: -40%; } to { left: 120%; } }
+  /* カードをタップすると一瞬光る(受付での確認用) */
+  .card.tapped { animation: tap .6s ease-out; }
+  @keyframes tap { 0% { transform: scale(.97); box-shadow: 0 0 0 6px rgba(141,118,100,.35); } 100% { transform: scale(1); } }
+  @media (prefers-reduced-motion: reduce) { .card.valid::after { animation-duration: 7s; } }
+
+  /* 未加入のカード(有効のカードと取り違えないよう、白地に罫線) */
+  .card.plain { background: #fff; color: var(--ink); border: 1px solid var(--line); padding: 23px 22px 24px; text-align: center; }
+  .card.plain .en { font: 10px Georgia, serif; letter-spacing: 2px; color: var(--muted); }
+  .card.plain .title { font-family: var(--mincho); font-size: 15px; letter-spacing: 2px; margin-top: 8px; }
+  .card.plain .logo { filter: none; opacity: .14; width: 83px; transform: none; margin: 14px auto 12px; }
+  .card.plain .msg { font-size: 12px; letter-spacing: 1px; line-height: 1.9; }
+
+  /* 見本表示(試作モード) */
+  .sample {
+    display: none; position: absolute; inset: 0; pointer-events: none; z-index: 5;
+    align-items: center; justify-content: center;
+  }
+  .sample span {
+    transform: rotate(-24deg); font-size: 84px; font-weight: 900; color: rgba(220, 38, 38, .34);
+    border: 5px solid rgba(220, 38, 38, .34); padding: 0 16px; border-radius: 12px; letter-spacing: .1em; white-space: nowrap;
+  }
+  .card.plain .sample span { font-size: 56px; color: rgba(220, 38, 38, .2); border-color: rgba(220, 38, 38, .2); }
+  body.mock .sample { display: flex; }
+  .mockbar { display: none; background: #dc2626; color: #fff; text-align: center; font-size: 13px; padding: 6px; border-radius: 8px; margin: -14px 0 14px; }
+  body.mock .mockbar { display: block; }
+
+  /* ---- 案内・ボタン */
+  .guidance { text-align: center; font-size: 11px; line-height: 2; letter-spacing: .4px; color: var(--muted); padding: 25px 0 27px; }
+  .panel { border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 18px 0 16px; margin-top: 25px;
+    font-size: 11px; line-height: 2; letter-spacing: .4px; }
+  .panel h2 { font-family: var(--mincho); font-size: 15px; font-weight: 400; letter-spacing: 1px; line-height: 1.8; margin-bottom: 6px; }
+  .panel p { margin: 4px 0; }
+  /* 2つの会員プラン(未加入の案内にだけ出す) */
+  .plans { margin: 10px 0 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 0; }
+  .plans:empty { display: none; }
+  .plans .plan-row { display: flex; justify-content: space-between; gap: 7px; font-size: 10px; padding: 6px 0; margin: 0; }
+  .plans .plan-row strong { font-weight: 500; }
+  .btn {
+    display: block; width: 100%; min-height: 44px; margin-top: 14px; padding: 15px 12px; font: inherit; font-size: 13px;
+    font-weight: 400; letter-spacing: .5px; border-radius: 4px; border: 0; background: var(--panel); color: #fff;
+  }
+  .btn.sub { background: transparent; color: var(--accent); border: 1px solid var(--line); font-size: 11px; letter-spacing: 1px; padding: 8px 10px; margin-top: 0; }
+  #expiredPanel { margin-bottom: 16px; }
+  .btn:disabled { opacity: .5; }
+  .codebox { display: none; text-align: center; margin-top: 14px; border: 1px solid var(--line); border-radius: 9px; padding: 16px 8px 14px; background: #fff; color: var(--ink); }
+  .codebox.on { display: block; }
+  .codebox .lbl { font-size: 10px; letter-spacing: 1px; color: var(--muted); }
+  /* 6桁のコードだけは受付が打ち込むので大きく(40px 以上)。Georgia は数字の高さがそろわず読み違えやすいので、ここだけ細いゴシック */
+  .codebox .code { font: 300 44px "Helvetica Neue", Arial, sans-serif; letter-spacing: 4px; font-variant-numeric: tabular-nums; line-height: 1.35; white-space: nowrap; }
+  .codebox .remain { font-size: 10px; letter-spacing: 1px; color: var(--accent); }
+  .small { font-size: 10px; color: var(--muted); line-height: 1.9; letter-spacing: .4px; }
+  .center { text-align: center; }
+  .spinner { width: 34px; height: 34px; border: 2px solid var(--line); border-top-color: var(--accent); border-radius: 50%; margin: 40px auto 16px; animation: spin 1s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  .foot { margin-top: 9px; text-align: center; }
+
+  /* 幅の狭い端末(出典と同じく 380px 以下) */
+  @media (max-width: 380px) {
+    body { padding: 27px 18px calc(10px + env(safe-area-inset-bottom)); }
+    .heading h1 { font-size: 18px; }
+    .logo { width: 83px; }
+    .benefit .rate { font-size: 61px; }
+    .expiry .date { font-size: 16px; }
+    .now .clock { font-size: 16px; }
+    .expired-big { font-size: 34px; letter-spacing: 2px; }
+    .codebox .code { font-size: 40px; letter-spacing: 3px; }
+    .sample span { font-size: 68px; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="mockbar">試作モード(見本)。実際の会員情報ではありません。</div>
+
+  <header class="heading">
+    <p class="org" id="orgName"></p>
+    <p class="org-en" aria-hidden="true">COSMETIC DERMATOLOGY</p>
+    <h1 id="tagline"></h1>
+  </header>
+
+  <!-- 読み込み中 -->
+  <div class="view on" id="viewLoading">
+    <div class="spinner"></div>
+    <p class="center">会員情報を確認しています…</p>
+  </div>
+
+  <!-- 会員証(有効・期限切れ) -->
+  <div class="view" id="viewCard">
+    <div class="card" id="card">
+      <div class="sample"><span>見本</span></div>
+      <div class="card-head">
+        <div>
+          <p class="en" aria-hidden="true">MEMBERS CARD</p>
+          <span class="tier" id="planLine"></span>
+          <span id="cardTitle" hidden></span>
+        </div>
+        <span class="status" id="stateText"></span>
+      </div>
+      <div class="card-center">
+        <div class="benefit" id="benefit">
+          <p class="lbl" id="benefitLabel"></p>
+          <div class="rate-row"><b class="rate" id="benefitRate"></b><span class="pct">%<small>OFF</small></span></div>
+        </div>
+        <p class="expired-big" id="expiredBig">期限切れ</p>
+        <p class="benefit-unknown" id="benefitUnknown" style="display:none">割引率は受付で<br>ご確認ください</p>
+        <img class="logo" src="logo.png" alt="" width="480" height="393">
+      </div>
+      <div class="expiry">
+        <span class="lbl">有効期限</span>
+        <span class="val"><strong class="date" id="expiryDate"></strong><span class="until">まで</span></span>
+      </div>
+      <div class="left" id="daysLeft"></div>
+      <div class="now">
+        <div class="side">
+          <div class="lbl">ただいまの日時</div>
+          <div class="checked" id="checkedAt"></div>
+        </div>
+        <div class="val">
+          <div class="day" id="nowDay"></div>
+          <div class="clock" id="nowClock"></div>
+        </div>
+      </div>
+      <div class="clinic" id="clinicLine"></div>
+    </div>
+
+    <div class="panel" id="expiredPanel" style="display:none">
+      <h2>有効期限が過ぎています</h2>
+      <p>継続をご希望の場合は、受付でお申し付けください。お手続きの際に、下のボタンで登録コードを表示してスタッフにお見せください。</p>
+    </div>
+    <div id="validPanel" style="display:none">
+      <p class="guidance">お会計の際に、この画面をスタッフにお見せください。<br>画面の写真(スクリーンショット)ではご利用いただけません。</p>
+    </div>
+    <button class="btn sub" id="btnCodeMember" type="button">受付でのお手続き用のコードを表示する</button>
+    <div class="codebox" id="codeBoxMember">
+      <div class="lbl">登録コード(受付スタッフにお見せください)</div>
+      <div class="code" data-role="code"></div>
+      <div class="remain" data-role="remain"></div>
+    </div>
+  </div>
+
+  <!-- 未加入 -->
+  <div class="view" id="viewNone">
+    <div class="card plain">
+      <div class="sample"><span>見本</span></div>
+      <p class="en" aria-hidden="true">MEMBERS CARD</p>
+      <p class="title" id="cardTitleNone"></p>
+      <img class="logo" src="logo.png" alt="" width="480" height="393">
+      <p class="msg">ご登録が確認できませんでした</p>
+    </div>
+    <div class="panel">
+      <h2>メンバーズカードについて</h2>
+      <p id="noneLead"></p>
+      <div class="plans" id="planTable"></div>
+      <p>受付でご購入のお手続きをされる際に、下のボタンで登録コードを表示して、スタッフにお見せください。</p>
+      <button class="btn" id="btnCodeNone" type="button">受付で登録する(コードを表示)</button>
+      <div class="codebox" id="codeBoxNone">
+        <div class="lbl">登録コード(受付スタッフにお見せください)</div>
+        <div class="code" data-role="code"></div>
+        <div class="remain" data-role="remain"></div>
+      </div>
+      <p class="small" style="margin-top:14px">すでにご購入済みの場合は、ご購入時と同じLINEアカウントで開いているかをご確認のうえ、受付までお知らせください。</p>
+    </div>
+  </div>
+
+  <!-- エラー -->
+  <div class="view" id="viewError">
+    <div class="panel" style="margin-top:0">
+      <h2>表示できませんでした</h2>
+      <p id="errorText"></p>
+      <button class="btn" id="btnRetry" type="button">もう一度読み込む</button>
+      <p class="small" style="margin-top:14px">うまくいかない場合は、受付スタッフにお声がけください。</p>
+    </div>
+  </div>
+
+  <div class="foot small" id="footNote"></div>
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // ============================================================ 設定(公開前にここだけ書き換える)
+  // LIFF ID と API の URL は秘密ではない(ページを開いた人から見える値)。チャネルシークレットは書かない。
+  var CONFIG = {
+    LIFF_ID: '',                 // 例: 1234567890-AbCdEfGh(LINE Developers の LIFF 画面に出る)
+    API_URL: 'https://script.google.com/macros/s/AKfycbzXUACbw9fwt48ibXFlKMjMgOlOxnWxOPsyD-Kho0AQn0qbgtFHtjArSoab47EFhaP_/exec',                 // GAS(API)のウェブアプリURL(…/exec)
+    ORG_NAME: 'テスト',
+    CLINIC_LABEL: '',            // 院名を添えるときだけ入れる(例: 〇〇院)。空なら出さない
+    CARD_TITLE: 'メンバーズカード',
+    TAGLINE: '肌に、上質な日常を。',   // 見出しの一言。空にすると出さない
+    BENEFIT_LABEL: '化粧品ご購入特典',
+    // 年会費と割引率はここには書かない。API(GAS の Common.gs の PLANS)が返す値をそのまま出す
+    NONE_LEAD: '化粧品を割引価格でご購入いただける、年会費制のメンバーズカードです(有効期限は1年間です)。プランは下の表のとおりです。',
+    SHOW_PURCHASE_CLINIC: false, // true にすると「ご登録院」を会員証に出す(API 側の SHOW_CLINIC も true にする)
+    WARN_DAYS: 30,               // 期限がこの日数以内になったら「あと◯日」を出す
+    ALLOW_MOCK: false            // 公開する場所では false のまま(?mock= を無効にする)
+  };
+  // ============================================================
+
+  var LIFF_SDK = 'https://static.line-scdn.net/liff/edge/2/sdk.js';
+  var POLL_MS = 6000;           // コード表示中に登録完了を確かめる間隔
+  var RECHECK_TICK_MS = 30 * 1000;       // 再確認が要るかを見る間隔
+  var REFRESH_AFTER_MS = 5 * 60 * 1000;  // 前回の確認からこれを超えたら、表示中に取り直す
+  var STALE_MS = 10 * 60 * 1000;         // 確認できないままこれを超えたら、会員証を出し続けない
+
+  var state = { mock: null, lastFetch: 0, lastFetchMono: 0, codeExpiresAt: 0, codeTimer: null, pollTimer: null, view: 'loading', busy: false };
+
+  function $(id) { return document.getElementById(id); }
+  function showView(name) {
+    state.view = name;
+    ['Loading', 'Card', 'None', 'Error'].forEach(function (v) {
+      $('view' + v).classList.toggle('on', v.toLowerCase() === name);
+    });
+  }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function jpDate(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');
+    return m ? (m[1] + '年' + Number(m[2]) + '月' + Number(m[3]) + '日') : '';
+  }
+  function dotDate(ymd) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(ymd || '');
+    return m ? (m[1] + '.' + m[2] + '.' + m[3]) : '';
+  }
+  function showError(text) {
+    stopCode();
+    $('errorText').textContent = text;
+    showView('error');
+  }
+
+  // ---- 試作モード。file:// と localhost では常に使える。公開先では ALLOW_MOCK が true のときだけ
+  function mockParam() {
+    var m = /[?&]mock=(valid|expired|none|soon|error)\b/.exec(location.search);
+    if (!m) return null;
+    var local = location.protocol === 'file:' || location.hostname === 'localhost' || location.hostname === '127.0.0.1';
+    return (local || CONFIG.ALLOW_MOCK === true) ? m[1] : null;
+  }
+  function ymdOffset(days) {
+    var d = new Date(Date.now() + days * 86400000);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  // 見本用のプラン(本番は API が返す。GAS の Common.gs の PLANS と同じ値にしておく)
+  var MOCK_PLANS = [{ id: '5000', fee: 5000, percent: 10 }, { id: '3000', fee: 3000, percent: 5 }];
+  function mockPlan() {
+    // ?mock=valid&plan=3000 で3,000円プラン、&plan=none でプラン未設定の行の見本
+    var m = /[?&]plan=(5000|3000|none)\b/.exec(location.search);
+    if (m && m[1] === 'none') return null;
+    return (m && m[1] === '3000') ? MOCK_PLANS[1] : MOCK_PLANS[0];
+  }
+  function mockApi(action) {
+    return new Promise(function (resolve) {
+      setTimeout(function () {
+        if (action === 'issueCode') { resolve({ ok: true, code: '482915', expiresAt: Date.now() + 10 * 60000, ttlMin: 10, serverTime: Date.now() }); return; }
+        var kind = state.mock;
+        if (kind === 'error') { resolve({ ok: false, error: 'server_error' }); return; }
+        var plan = mockPlan();
+        if (kind === 'valid') resolve({ ok: true, state: 'valid', expiry: ymdOffset(300), clinic: 'テスト院', daysLeft: 300, plan: plan, plans: MOCK_PLANS });
+        else if (kind === 'soon') resolve({ ok: true, state: 'valid', expiry: ymdOffset(12), clinic: 'テスト院', daysLeft: 12, plan: plan, plans: MOCK_PLANS });
+        else if (kind === 'expired') resolve({ ok: true, state: 'expired', expiry: ymdOffset(-20), clinic: 'テスト院', daysLeft: -20, plan: plan, plans: MOCK_PLANS });
+        else resolve({ ok: true, state: 'none', expiry: '', clinic: '', daysLeft: null, plans: MOCK_PLANS });
+      }, 300);
+    });
+  }
+
+  // ---- API 呼び出し
+  function api(action) {
+    if (state.mock) return mockApi(action);
+    var idToken = window.liff.getIDToken();
+    if (!idToken) return Promise.resolve({ ok: false, error: 'no_token' });
+    var ctrl = ('AbortController' in window) ? new AbortController() : null;
+    var timer = ctrl ? setTimeout(function () { ctrl.abort(); }, 20000) : null;
+    return fetch(CONFIG.API_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'text/plain;charset=utf-8' },  // プリフライトを避ける
+      body: JSON.stringify({ action: action, idToken: idToken }),
+      redirect: 'follow',
+      cache: 'no-store',
+      credentials: 'omit',
+      signal: ctrl ? ctrl.signal : undefined
+    }).then(function (res) {
+      if (timer) clearTimeout(timer);
+      if (!res.ok) return { ok: false, error: 'network' };
+      return res.json();
+    }).catch(function () {
+      if (timer) clearTimeout(timer);
+      return { ok: false, error: 'network' };
+    });
+  }
+
+  function handleApiError(res) {
+    var err = res && res.error;
+    if (err === 'token_expired' || err === 'no_token') { relogin(); return; }
+    if (err === 'invalid_token') { showError('LINEでの確認ができませんでした。LINEアプリのメニューから開き直してください。'); return; }
+    if (err === 'busy') { showError('ただいま混み合っています。少し時間をおいて、もう一度お試しください。'); return; }
+    showError('通信がうまくいきませんでした。電波の状態をご確認のうえ、もう一度お試しください。');
+  }
+
+  // ID トークンの期限切れ(発行から約1時間)。外部ブラウザはログインし直し、LINE アプリ内は開き直しを案内する
+  function relogin() {
+    var liff = window.liff;
+    var tried = false;
+    try { tried = sessionStorage.getItem('mc_relogin') === '1'; } catch (e) { /* 無視 */ }
+    if (liff && !liff.isInClient() && !tried) {
+      try { sessionStorage.setItem('mc_relogin', '1'); } catch (e) { /* 無視 */ }
+      try { liff.logout(); } catch (e) { /* 無視 */ }
+      liff.login({ redirectUri: location.href });
+      return;
+    }
+    showError('確認の有効時間が切れました。お手数ですが、この画面をいったん閉じて、LINEのメニューから開き直してください。');
+  }
+
+  // ---- プラン(年会費と割引率)。API の値を数字として確かめてから使う
+  function yen(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function cleanPlan(p) {
+    if (!p || typeof p !== 'object') return null;
+    var fee = Number(p.fee), percent = Number(p.percent);
+    if (!(fee > 0 && fee < 1000000 && percent > 0 && percent < 100)) return null;
+    return { fee: Math.round(fee), percent: percent };
+  }
+  // 未加入の案内に、プランを1行ずつ並べる
+  function renderPlanTable(plans) {
+    var box = $('planTable');
+    box.textContent = '';
+    if (!plans || typeof plans.length !== 'number') return;
+    for (var i = 0; i < plans.length && i < 6; i++) {
+      var p = cleanPlan(plans[i]);
+      if (!p) continue;
+      var row = document.createElement('p'); row.className = 'plan-row';
+      var a = document.createElement('span'); a.textContent = '年会費 ' + yen(p.fee) + '円';
+      var b = document.createElement('strong'); b.textContent = '化粧品 ' + p.percent + '%OFF';
+      row.appendChild(a); row.appendChild(b); box.appendChild(row);
+    }
+  }
+
+  // ---- 画面の組み立て
+  function render(res) {
+    state.lastFetch = Date.now();   // サーバーに確認できた最後の時刻(端末の時計)
+    state.lastFetchMono = monoNow();  // 同じ時刻を、時計合わせの影響を受けない経過時間でも持つ
+    var chk = new Date(state.lastFetch);
+    $('checkedAt').textContent = '確認 ' + pad(chk.getHours()) + ':' + pad(chk.getMinutes());
+    try { sessionStorage.removeItem('mc_relogin'); } catch (e) { /* 無視 */ }
+    if (res.state === 'valid' || res.state === 'expired') {
+      var valid = res.state === 'valid';
+      var card = $('card');
+      card.classList.toggle('valid', valid);
+      card.classList.toggle('expired', !valid);
+      $('stateText').textContent = valid ? '有効' : '期限切れ';
+      // 本人のプラン。台帳のプランが空・知らない値(plan が無い)のときは、割引率を出さず受付で確かめてもらう
+      var plan = cleanPlan(res.plan);
+      $('planLine').textContent = plan ? ('ANNUAL ' + yen(plan.fee)) : '';   // 例: ANNUAL 5,000
+      $('benefitRate').textContent = plan ? String(plan.percent) : '';
+      $('benefit').style.display = (valid && plan) ? '' : 'none';          // 期限切れでは割引を出さない
+      $('benefitUnknown').style.display = (valid && !plan) ? '' : 'none';
+      $('expiryDate').textContent = dotDate(res.expiry);   // 例: 2027.12.17
+      var left = '';
+      if (valid && typeof res.daysLeft === 'number' && res.daysLeft <= CONFIG.WARN_DAYS) {
+        left = res.daysLeft === 0 ? '本日が有効期限です。継続は受付で承ります。'
+          : '有効期限まであと' + res.daysLeft + '日です。継続は受付で承ります。';
+      }
+      $('daysLeft').textContent = left;
+      $('clinicLine').textContent = (CONFIG.SHOW_PURCHASE_CLINIC && res.clinic) ? ('ご登録院: ' + res.clinic) : '';
+      $('expiredPanel').style.display = valid ? 'none' : 'block';
+      $('validPanel').style.display = valid ? 'block' : 'none';
+      showView('card');
+      // 登録・更新が済んだら、出していたコードは片付ける
+      if (valid && state.codeExpiresAt && state.prevExpiry !== undefined && state.prevExpiry !== res.expiry) stopCode();
+      if (valid && state.prevState && state.prevState !== 'valid') stopCode();
+    } else {
+      renderPlanTable(res.plans);
+      showView('none');
+    }
+    state.prevState = res.state;
+    state.prevExpiry = res.expiry;
+  }
+
+  // ---- 前回の確認からの経過時間
+  // 端末の時計(Date)だけで測ると、時計を戻されたときに「まだ新しい」と見えてしまう。
+  // そこで performance.now()(時計合わせの影響を受けない)でも測り、長いほうを採る。
+  // 端末の時計が前回の確認より前に戻っていたら、それだけで「古い」とみなす。
+  // (performance.now() は端末のスリープ中に止まる機種があるので、Date と両方を見る)
+  function monoNow() {
+    return (window.performance && typeof window.performance.now === 'function') ? window.performance.now() : null;
+  }
+  function fetchAge() {
+    var byClock = Date.now() - state.lastFetch;
+    if (byClock < 0) return Infinity;
+    var mono = monoNow();
+    var byMono = (mono !== null && state.lastFetchMono !== null) ? (mono - state.lastFetchMono) : 0;
+    return Math.max(byClock, byMono);
+  }
+
+  function refresh(silent) {
+    if (state.busy) return;
+    state.busy = true;
+    if (!silent) showView('loading');
+    api('status').then(function (res) {
+      state.busy = false;
+      if (res && res.ok) {
+        // 画面の組み立てで想定外のエラーが出ても、古い会員証を残さない
+        try { render(res); } catch (e) { showError('表示の途中で問題が起きました。お手数ですが、もう一度読み込んでください。'); }
+        return;
+      }
+      // 自動の再確認での失敗は、前回の確認から10分以内なら今の表示のまま待つ。
+      // 10分を超えたら、取消や期限切れを見逃さないよう会員証を出し続けない
+      if (silent && fetchAge() <= STALE_MS) return;
+      handleApiError(res);
+    }).catch(function () {
+      state.busy = false;
+      showError('表示の途中で問題が起きました。お手数ですが、もう一度読み込んでください。');
+    });
+  }
+
+  // 表示中の定期確認。取消・期限切れ・日付またぎを画面に反映する
+  function recheck() {
+    if (document.visibilityState !== 'visible') return;
+    if (state.view !== 'card' && state.view !== 'none') return;
+    var age = fetchAge();
+    if (age > STALE_MS) refresh(false);          // 古すぎる表示は、いったん読み込み中に戻して確かめ直す
+    else if (age > REFRESH_AFTER_MS) refresh(true);
+  }
+
+  // ---- 登録コード
+  function codeBoxes() { return [$('codeBoxMember'), $('codeBoxNone')]; }
+  function stopCode() {
+    state.codeExpiresAt = 0;
+    if (state.codeTimer) { clearInterval(state.codeTimer); state.codeTimer = null; }
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+    codeBoxes().forEach(function (b) { b.classList.remove('on'); });
+    $('btnCodeMember').disabled = false; $('btnCodeNone').disabled = false;
+  }
+  function tickCode() {
+    var remain = Math.max(0, Math.floor((state.codeExpiresAt - Date.now()) / 1000));
+    if (remain <= 0) { stopCode(); return; }
+    var text = '有効時間 あと ' + Math.floor(remain / 60) + '分' + pad(remain % 60) + '秒';
+    codeBoxes().forEach(function (b) { b.querySelector('[data-role=remain]').textContent = text; });
+  }
+  function issueCode() {
+    $('btnCodeMember').disabled = true; $('btnCodeNone').disabled = true;
+    api('issueCode').then(function (res) {
+      if (!res || !res.ok || !/^\d{6}$/.test(String(res.code))) {
+        $('btnCodeMember').disabled = false; $('btnCodeNone').disabled = false;
+        handleApiError(res);
+        return;
+      }
+      // 残り時間はサーバーの時計で数える(端末の時計がずれていても同じ長さになる)。
+      // 端末側では「受け取ってからの経過」だけを使う
+      var expiresAt = Number(res.expiresAt), serverTime = Number(res.serverTime);
+      var remainMs = (expiresAt > 0 && serverTime > 0) ? (expiresAt - serverTime) : 10 * 60000;
+      state.codeExpiresAt = Date.now() + Math.max(0, Math.min(remainMs, 10 * 60000));
+      var shown = String(res.code).slice(0, 3) + ' ' + String(res.code).slice(3);
+      codeBoxes().forEach(function (b) {
+        b.querySelector('[data-role=code]').textContent = shown;
+        b.classList.add('on');
+      });
+      tickCode();
+      if (state.codeTimer) clearInterval(state.codeTimer);
+      state.codeTimer = setInterval(tickCode, 1000);
+      // 受付で登録されたら自動で会員証に切り替える
+      if (state.pollTimer) clearInterval(state.pollTimer);
+      if (!state.mock) {
+        state.pollTimer = setInterval(function () {
+          if (document.visibilityState === 'visible') refresh(true);
+        }, POLL_MS);
+      }
+    });
+  }
+
+  // ---- 時計(端末の時刻。毎秒動くことで、静止画でないことを受付が確かめられる)
+  var WEEK = ['日', '月', '火', '水', '木', '金', '土'];
+  function tickClock() {
+    var d = new Date();
+    $('nowDay').textContent = d.getFullYear() + '年' + (d.getMonth() + 1) + '月' + d.getDate() + '日(' + WEEK[d.getDay()] + ')';
+    $('nowClock').textContent = pad(d.getHours()) + ':' + pad(d.getMinutes()) + ':' + pad(d.getSeconds());
+    // スリープ明けなどで前回の確認から10分を超えていたら、30秒ごとの確認を待たずにすぐ確かめ直す
+    if ((state.view === 'card' || state.view === 'none') && !state.busy && fetchAge() > STALE_MS) recheck();
+  }
+
+  // ---- 起動
+  function loadSdk() {
+    return new Promise(function (resolve, reject) {
+      var s = document.createElement('script');
+      s.src = LIFF_SDK; s.charset = 'utf-8';
+      s.onload = resolve; s.onerror = reject;
+      document.head.appendChild(s);
+    });
+  }
+
+  function start() {
+    $('orgName').textContent = CONFIG.ORG_NAME + (CONFIG.CLINIC_LABEL ? ' ' + CONFIG.CLINIC_LABEL : '');
+    $('tagline').textContent = CONFIG.TAGLINE || '';
+    $('cardTitle').textContent = $('cardTitleNone').textContent = CONFIG.CARD_TITLE;
+    $('benefitLabel').textContent = CONFIG.BENEFIT_LABEL;
+    $('noneLead').textContent = CONFIG.NONE_LEAD;
+    document.title = CONFIG.CARD_TITLE;
+    tickClock(); setInterval(tickClock, 250);
+
+    $('card').addEventListener('click', function () {
+      var c = $('card'); c.classList.remove('tapped'); void c.offsetWidth; c.classList.add('tapped');
+    });
+    $('btnCodeMember').addEventListener('click', issueCode);
+    $('btnCodeNone').addEventListener('click', issueCode);
+    $('btnRetry').addEventListener('click', function () { location.reload(); });
+    // しばらく閉じていた画面を開き直したときと、開いたままのとき(30秒ごと)に、再確認が要るかを見る
+    document.addEventListener('visibilitychange', recheck);
+    window.addEventListener('pageshow', recheck);
+    setInterval(recheck, RECHECK_TICK_MS);
+
+    state.mock = mockParam();
+    if (state.mock) {
+      document.body.classList.add('mock');
+      refresh(false);
+      return;
+    }
+    if (/[?&]mock=/.test(location.search)) {
+      showError('このページでは見本表示は使えません。');
+      return;
+    }
+    if (!CONFIG.LIFF_ID || !CONFIG.API_URL) {
+      showError('ただいま準備中です。');
+      return;
+    }
+
+    loadSdk().then(function () {
+      return window.liff.init({ liffId: CONFIG.LIFF_ID });
+    }).then(function () {
+      var liff = window.liff;
+      if (!liff.isLoggedIn()) {
+        liff.login({ redirectUri: location.href });   // 外部ブラウザで開いたとき。LINE アプリ内では通らない
+        return;
+      }
+      refresh(false);
+    }).catch(function () {
+      showError('LINEとの接続ができませんでした。LINEアプリのメニューから開き直してください。');
+    });
+  }
+
+  start();
+})();
+</script>
+</body>
+</html>
