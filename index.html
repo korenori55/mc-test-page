@@ -241,10 +241,10 @@
       <p class="en" aria-hidden="true">MEMBERS CARD</p>
       <p class="title" id="cardTitleNone"></p>
       <img class="logo" src="logo.png" alt="" width="480" height="393">
-      <p class="msg">ご登録が確認できませんでした</p>
+      <p class="msg">メンバーズカードのご案内</p>
     </div>
     <div class="panel">
-      <h2>メンバーズカードについて</h2>
+      <h2>ご入会の方法</h2>
       <p id="noneLead"></p>
       <div class="plans" id="planTable"></div>
       <p>受付でご購入のお手続きをされる際に、下のボタンで登録コードを表示して、スタッフにお見せください。</p>
@@ -434,6 +434,7 @@
     var chk = new Date(state.lastFetch);
     $('checkedAt').textContent = '確認 ' + pad(chk.getHours()) + ':' + pad(chk.getMinutes());
     try { sessionStorage.removeItem('mc_relogin'); } catch (e) { /* 無視 */ }
+    var planKey = '';   // 今回のプラン(年会費と割引率)。前回と比べて、変わったかどうかを見る
     if (res.state === 'valid' || res.state === 'expired') {
       var valid = res.state === 'valid';
       var card = $('card');
@@ -442,6 +443,7 @@
       $('stateText').textContent = valid ? '有効' : '期限切れ';
       // 本人のプラン。台帳のプランが空・知らない値(plan が無い)のときは、割引率を出さず受付で確かめてもらう
       var plan = cleanPlan(res.plan);
+      planKey = plan ? (plan.fee + '|' + plan.percent) : '';
       $('planLine').textContent = plan ? ('ANNUAL ' + yen(plan.fee)) : '';   // 例: ANNUAL 5,000
       $('benefitRate').textContent = plan ? String(plan.percent) : '';
       $('benefit').style.display = (valid && plan) ? '' : 'none';          // 期限切れでは割引を出さない
@@ -460,12 +462,15 @@
       // 登録・更新が済んだら、出していたコードは片付ける
       if (valid && state.codeExpiresAt && state.prevExpiry !== undefined && state.prevExpiry !== res.expiry) stopCode();
       if (valid && state.prevState && state.prevState !== 'valid') stopCode();
+      // プラン変更(とその取消)は期限が変わらないので、有効のままプランが変わったときも片付ける
+      if (valid && state.codeExpiresAt && state.prevState === 'valid' && state.prevPlanKey !== planKey) stopCode();
     } else {
       renderPlanTable(res.plans);
       showView('none');
     }
     state.prevState = res.state;
     state.prevExpiry = res.expiry;
+    state.prevPlanKey = planKey;
   }
 
   // ---- 前回の確認からの経過時間
