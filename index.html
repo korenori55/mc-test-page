@@ -68,6 +68,11 @@
   .expiry .lbl, .now .lbl { font-size: 9px; letter-spacing: 1px; }
   .expiry .date { font: 18px Georgia, serif; letter-spacing: 1px; font-variant-numeric: tabular-nums; }
   .expiry .until { font-size: 10px; margin-left: 4px; }
+  /* 診察券番号(2026-12-25 追加)。有効期限のすぐ下に、同じ罫線・同じラベルの大きさで小さく入れる。番号が無ければ行ごと出さない */
+  .cardno { display: flex; align-items: center; justify-content: space-between; gap: 7px;
+    margin: 0 -22px; padding: 10px 22px; border-top: 1px solid #ffffff40; }
+  .cardno .lbl { font-size: 9px; letter-spacing: 1px; flex-shrink: 0; }
+  .cardno .num { font: 13px Georgia, serif; letter-spacing: 1px; font-variant-numeric: tabular-nums; text-align: right; overflow-wrap: anywhere; }
   /* 出典に無い行。有効期限の行と同じ罫線・同じ大きさで、控えめに入れる */
   .left { font-size: 10px; letter-spacing: .5px; line-height: 1.8; text-align: center; margin: 0 -22px; padding: 9px 14px;
     border-top: 1px solid #ffffff40; }
@@ -205,6 +210,10 @@
         <span class="lbl">有効期限</span>
         <span class="val"><strong class="date" id="expiryDate"></strong><span class="until">まで</span></span>
       </div>
+      <div class="cardno" id="cardNoRow" style="display:none">
+        <span class="lbl">診察券番号</span>
+        <span class="num" id="cardNoText"></span>
+      </div>
       <div class="left" id="daysLeft"></div>
       <div class="now">
         <div class="side">
@@ -337,10 +346,16 @@
   // 見本用のプラン(本番は API が返す。GAS の Common.gs の PLANS と同じ値にしておく)
   var MOCK_PLANS = [{ id: '5000', fee: 5000, percent: 10 }, { id: '3000', fee: 3000, percent: 5 }];
   function mockPlan() {
-    // ?mock=valid&plan=3000 で3,000円プラン、&plan=none でプラン未設定の行の見本
+    // ?mock=valid&plan=3000 で3,000円プラン、&plan=none でプラン未設定の行の見本(診察券番号は mockCardNo。&card=none で番号なし)
     var m = /[?&]plan=(5000|3000|none)\b/.exec(location.search);
     if (m && m[1] === 'none') return null;
     return (m && m[1] === '3000') ? MOCK_PLANS[1] : MOCK_PLANS[0];
+  }
+  function mockCardNo() {
+    // 見本の診察券番号は架空の 00123。&card=none で番号なしの行の見本、&card=A-1234 のように書くとその番号
+    var m = /[?&]card=([0-9A-Za-z\-]{1,20})(?:&|$)/.exec(location.search);
+    if (!m) return '00123';
+    return m[1] === 'none' ? '' : m[1];
   }
   function mockApi(action) {
     return new Promise(function (resolve) {
@@ -348,10 +363,10 @@
         if (action === 'issueCode') { resolve({ ok: true, code: '482915', expiresAt: Date.now() + 10 * 60000, ttlMin: 10, serverTime: Date.now() }); return; }
         var kind = state.mock;
         if (kind === 'error') { resolve({ ok: false, error: 'server_error' }); return; }
-        var plan = mockPlan();
-        if (kind === 'valid') resolve({ ok: true, state: 'valid', expiry: ymdOffset(300), clinic: 'テスト院', daysLeft: 300, plan: plan, plans: MOCK_PLANS });
-        else if (kind === 'soon') resolve({ ok: true, state: 'valid', expiry: ymdOffset(12), clinic: 'テスト院', daysLeft: 12, plan: plan, plans: MOCK_PLANS });
-        else if (kind === 'expired') resolve({ ok: true, state: 'expired', expiry: ymdOffset(-20), clinic: 'テスト院', daysLeft: -20, plan: plan, plans: MOCK_PLANS });
+        var plan = mockPlan(), cardNo = mockCardNo();
+        if (kind === 'valid') resolve({ ok: true, state: 'valid', expiry: ymdOffset(300), clinic: 'テスト院', daysLeft: 300, plan: plan, cardNo: cardNo, plans: MOCK_PLANS });
+        else if (kind === 'soon') resolve({ ok: true, state: 'valid', expiry: ymdOffset(12), clinic: 'テスト院', daysLeft: 12, plan: plan, cardNo: cardNo, plans: MOCK_PLANS });
+        else if (kind === 'expired') resolve({ ok: true, state: 'expired', expiry: ymdOffset(-20), clinic: 'テスト院', daysLeft: -20, plan: plan, cardNo: cardNo, plans: MOCK_PLANS });
         else resolve({ ok: true, state: 'none', expiry: '', clinic: '', daysLeft: null, plans: MOCK_PLANS });
       }, 300);
     });
@@ -412,6 +427,10 @@
     if (!(fee > 0 && fee < 1000000 && percent > 0 && percent < 100)) return null;
     return { fee: Math.round(fee), percent: percent };
   }
+  // ---- 診察券番号。API の値が決まった形(半角の英数字とハイフン、20文字まで)の文字列のときだけ使う。それ以外は ''
+  function cleanCardNo(v) {
+    return (typeof v === 'string' && /^[0-9A-Za-z][0-9A-Za-z\-]{0,19}$/.test(v)) ? v : '';
+  }
   // 未加入の案内に、プランを1行ずつ並べる
   function renderPlanTable(plans) {
     var box = $('planTable');
@@ -449,6 +468,10 @@
       $('benefit').style.display = (valid && plan) ? '' : 'none';          // 期限切れでは割引を出さない
       $('benefitUnknown').style.display = (valid && !plan) ? '' : 'none';
       $('expiryDate').textContent = dotDate(res.expiry);   // 例: 2027.12.17
+      // 診察券番号(会計のときに受付が診察券と見比べる)。番号が無い・形が違うときは、行ごと出さない
+      var cardNo = cleanCardNo(res.cardNo);
+      $('cardNoText').textContent = cardNo;
+      $('cardNoRow').style.display = cardNo ? '' : 'none';
       var left = '';
       if (valid && typeof res.daysLeft === 'number' && res.daysLeft <= CONFIG.WARN_DAYS) {
         left = res.daysLeft === 0 ? '本日が有効期限です。継続は受付で承ります。'
@@ -465,6 +488,9 @@
       // プラン変更(とその取消)は期限が変わらないので、有効のままプランが変わったときも片付ける
       if (valid && state.codeExpiresAt && state.prevState === 'valid' && state.prevPlanKey !== planKey) stopCode();
     } else {
+      // 未加入の画面には診察券番号を出さない(前に出していた番号も消しておく)
+      $('cardNoText').textContent = '';
+      $('cardNoRow').style.display = 'none';
       renderPlanTable(res.plans);
       showView('none');
     }
