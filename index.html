@@ -61,6 +61,9 @@
   .benefit .pct { font: 23px Georgia, serif; }
   .benefit .pct small { display: block; font: 10px Arial, sans-serif; letter-spacing: 2px; margin-top: 3px; }
   .benefit-unknown { font-size: 12px; letter-spacing: 1px; line-height: 1.9; }
+  /* 割引の対象外の商品がある旨の注記(2026-12-25 追加)。割引率のすぐ下に小さく。有効のカードにだけ出す */
+  .excl-note { font-size: 8px; line-height: 1.7; letter-spacing: 0; opacity: .85; margin: -20px 0 16px; text-wrap: balance; }
+  .excl-note:empty { display: none; }
   .logo { display: block; width: 110px; height: auto; object-fit: contain; filter: brightness(0) invert(1); transform: scale(1.15); }
 
   .expiry, .now { display: flex; align-items: center; justify-content: space-between; gap: 7px;
@@ -131,7 +134,7 @@
     font-size: 11px; line-height: 2; letter-spacing: .4px; }
   .panel h2 { font-family: var(--mincho); font-size: 15px; font-weight: 400; letter-spacing: 1px; line-height: 1.8; margin-bottom: 6px; }
   .panel p { margin: 4px 0; }
-  /* 2つの会員プラン(未加入の案内にだけ出す) */
+  /* 年会費と割引率(未加入の案内にだけ出す。2026-12-25 からプランは1種類なので1行) */
   .plans { margin: 10px 0 12px; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 6px 0; }
   .plans:empty { display: none; }
   .plans .plan-row { display: flex; justify-content: space-between; gap: 7px; font-size: 10px; padding: 6px 0; margin: 0; }
@@ -206,6 +209,7 @@
         <p class="benefit-unknown" id="benefitUnknown" style="display:none">割引率は受付で<br>ご確認ください</p>
         <img class="logo" src="logo.png" alt="" width="480" height="393">
       </div>
+      <p class="excl-note" id="exclNoteCard"></p>
       <div class="expiry">
         <span class="lbl">有効期限</span>
         <span class="val"><strong class="date" id="expiryDate"></strong><span class="until">まで</span></span>
@@ -256,6 +260,7 @@
       <h2>ご入会の方法</h2>
       <p id="noneLead"></p>
       <div class="plans" id="planTable"></div>
+      <p class="small" id="exclNoteNone"></p>
       <p>受付でご購入のお手続きをされる際に、下のボタンで登録コードを表示して、スタッフにお見せください。</p>
       <button class="btn" id="btnCodeNone" type="button">受付で登録する(コードを表示)</button>
       <div class="codebox" id="codeBoxNone">
@@ -295,7 +300,10 @@
     TAGLINE: '肌に、上質な日常を。',   // 見出しの一言。空にすると出さない
     BENEFIT_LABEL: '化粧品ご購入特典',
     // 年会費と割引率はここには書かない。API(GAS の Common.gs の PLANS)が返す値をそのまま出す
-    NONE_LEAD: '化粧品を割引価格でご購入いただける、年会費制のメンバーズカードです(有効期限は1年間です)。プランは下の表のとおりです。',
+    NONE_LEAD: '化粧品を割引価格でご購入いただける、年会費制のメンバーズカードです(有効期限は1年間です)。年会費と割引率は下のとおりです。',
+    // 割引の対象外の商品がある旨の注記(2026-12-25 追加)。文言はここ1か所。有効の会員証(割引率の下)と、未加入のご案内に出す。
+    // 期限切れのカードには出さない。対象外の商品名は未決なので、具体名は書かない。空にすると出さない
+    EXCLUDE_NOTE: '※一部、割引の対象外の商品があります。くわしくは受付におたずねください。',
     SHOW_PURCHASE_CLINIC: false, // true にすると「ご登録院」を会員証に出す(API 側の SHOW_CLINIC も true にする)
     WARN_DAYS: 30,               // 期限がこの日数以内になったら「あと◯日」を出す
     ALLOW_MOCK: false            // 公開する場所では false のまま(?mock= を無効にする)
@@ -343,13 +351,15 @@
     var d = new Date(Date.now() + days * 86400000);
     return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
   }
-  // 見本用のプラン(本番は API が返す。GAS の Common.gs の PLANS と同じ値にしておく)
-  var MOCK_PLANS = [{ id: '5000', fee: 5000, percent: 10 }, { id: '3000', fee: 3000, percent: 5 }];
+  // 見本用のプラン(本番は API が返す。GAS の Common.gs の PLANS・PLAN_ORDER と同じ値にしておく)。2026-12-25 から1種類
+  var MOCK_PLANS = [{ id: '5500', fee: 5500, percent: 10, taxIn: true }];
+  // 2026-12-25 にやめた旧プラン(3,000円・5%OFF)の行の見本。新しくは選べないが、前に登録した行はこの形で出る
+  var MOCK_OLD_PLAN = { id: '3000', fee: 3000, percent: 5, taxIn: false };
   function mockPlan() {
-    // ?mock=valid&plan=3000 で3,000円プラン、&plan=none でプラン未設定の行の見本(診察券番号は mockCardNo。&card=none で番号なし)
-    var m = /[?&]plan=(5000|3000|none)\b/.exec(location.search);
+    // ?mock=valid&plan=3000 で旧プランの行、&plan=none でプラン未設定の行の見本(診察券番号は mockCardNo。&card=none で番号なし)
+    var m = /[?&]plan=(5500|3000|none)\b/.exec(location.search);
     if (m && m[1] === 'none') return null;
-    return (m && m[1] === '3000') ? MOCK_PLANS[1] : MOCK_PLANS[0];
+    return (m && m[1] === '3000') ? MOCK_OLD_PLAN : MOCK_PLANS[0];
   }
   function mockCardNo() {
     // 見本の診察券番号は架空の 00123。&card=none で番号なしの行の見本、&card=A-1234 のように書くとその番号
@@ -425,13 +435,16 @@
     if (!p || typeof p !== 'object') return null;
     var fee = Number(p.fee), percent = Number(p.percent);
     if (!(fee > 0 && fee < 1000000 && percent > 0 && percent < 100)) return null;
-    return { fee: Math.round(fee), percent: percent };
+    return { fee: Math.round(fee), percent: percent, taxIn: p.taxIn === true };
   }
-  // ---- 診察券番号。API の値が決まった形(半角の英数字とハイフン、20文字まで)の文字列のときだけ使う。それ以外は ''
+  // 年会費の表示。例「5,500円(税込)」。「(税込)」は API が taxIn: true を返したプランにだけ付ける
+  function feeText(p) { return yen(p.fee) + '円' + (p.taxIn ? '(税込)' : ''); }
+  // ---- 診察券番号。API の値が会員証に出せる形(半角の英数字とハイフン、20文字まで)の文字列のときだけ使う。それ以外は ''
+  //      登録画面の決まりは半角の数字6桁(頭に 0 を足す)だが、会員証は台帳の値をそのまま出すので、前の形のまま広く受ける
   function cleanCardNo(v) {
     return (typeof v === 'string' && /^[0-9A-Za-z][0-9A-Za-z\-]{0,19}$/.test(v)) ? v : '';
   }
-  // 未加入の案内に、プランを1行ずつ並べる
+  // 未加入の案内に、年会費と割引率を出す(API が返したプランを1行ずつ。今は1種類なので1行)
   function renderPlanTable(plans) {
     var box = $('planTable');
     box.textContent = '';
@@ -440,7 +453,7 @@
       var p = cleanPlan(plans[i]);
       if (!p) continue;
       var row = document.createElement('p'); row.className = 'plan-row';
-      var a = document.createElement('span'); a.textContent = '年会費 ' + yen(p.fee) + '円';
+      var a = document.createElement('span'); a.textContent = '年会費 ' + feeText(p);
       var b = document.createElement('strong'); b.textContent = '化粧品 ' + p.percent + '%OFF';
       row.appendChild(a); row.appendChild(b); box.appendChild(row);
     }
@@ -463,10 +476,12 @@
       // 本人のプラン。台帳のプランが空・知らない値(plan が無い)のときは、割引率を出さず受付で確かめてもらう
       var plan = cleanPlan(res.plan);
       planKey = plan ? (plan.fee + '|' + plan.percent) : '';
-      $('planLine').textContent = plan ? ('ANNUAL ' + yen(plan.fee)) : '';   // 例: ANNUAL 5,000
+      $('planLine').textContent = plan ? ('年会費 ' + feeText(plan)) : '';   // 例: 年会費 5,500円(税込)
       $('benefitRate').textContent = plan ? String(plan.percent) : '';
       $('benefit').style.display = (valid && plan) ? '' : 'none';          // 期限切れでは割引を出さない
       $('benefitUnknown').style.display = (valid && !plan) ? '' : 'none';
+      // 対象外の商品がある旨の注記は、割引率を出しているとき(有効でプランが分かるとき)だけ。期限切れには出さない
+      $('exclNoteCard').textContent = (valid && plan) ? CONFIG.EXCLUDE_NOTE : '';
       $('expiryDate').textContent = dotDate(res.expiry);   // 例: 2027.12.17
       // 診察券番号(会計のときに受付が診察券と見比べる)。番号が無い・形が違うときは、行ごと出さない
       var cardNo = cleanCardNo(res.cardNo);
@@ -492,6 +507,7 @@
       $('cardNoText').textContent = '';
       $('cardNoRow').style.display = 'none';
       renderPlanTable(res.plans);
+      $('exclNoteNone').textContent = CONFIG.EXCLUDE_NOTE;
       showView('none');
     }
     state.prevState = res.state;
