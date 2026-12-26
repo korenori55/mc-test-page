@@ -565,8 +565,9 @@
     <div id="validPanel" style="display:none">
       <p class="guidance">受付の際に、この画面をスタッフにお見せください。<br>画面の写真(スクリーンショット)ではご利用いただけません。</p>
     </div>
-    <button class="btn sub" id="btnCodeMember" type="button">受付でのお手続き用のコードを表示する</button>
-    <div class="codebox" id="codeBoxMember">
+    <!-- 更新用のボタン。出すのは期限切れのときと、有効で期限まで CONFIG.RENEW_BTN_DAYS 日以内のときだけ(2026-12-26 ユーザー決定。render が出し分ける) -->
+    <button class="btn sub" id="btnCodeMember" type="button" style="display:none">更新のお手続き(コードを表示)</button>
+    <div class="codebox" id="codeBoxMember" style="display:none">
       <div class="lbl">登録コード(受付スタッフにお見せください)</div>
       <div class="code" data-role="code"></div>
       <div class="remain" data-role="remain"></div>
@@ -636,6 +637,10 @@
     NAME_SUFFIX: ' 様',
     SHOW_PURCHASE_CLINIC: false, // true にすると「ご登録院」を会員証に出す(API 側の SHOW_CLINIC も true にする)
     WARN_DAYS: 30,               // 期限がこの日数以内になったら「あと◯日」を出す
+    // 会員証の下の「更新のお手続き(コードを表示)」ボタンを出し始める日数(2026-12-26 ユーザー決定。日数はここ1か所)。
+    // 有効で、期限までの残りがこの日数以下の人と、期限切れの人にだけ出す。それより前の有効な人には、ボタンもコードの枠も出さない
+    // (会員証を見せるたびに押してしまうのを防ぐため)。残り日数が分からないときは出す(更新の道をふさがない)
+    RENEW_BTN_DAYS: 90,
     ALLOW_MOCK: false            // 公開する場所では false のまま(?mock= を無効にする)
   };
   // ============================================================
@@ -838,6 +843,12 @@
       $('clinicLine').textContent = (CONFIG.SHOW_PURCHASE_CLINIC && res.clinic) ? ('ご登録院: ' + res.clinic) : '';
       $('expiredPanel').style.display = valid ? 'none' : 'block';
       $('validPanel').style.display = valid ? 'block' : 'none';
+      // 更新用のボタンとコードの枠: 期限切れか、有効で残りが RENEW_BTN_DAYS 日以内のときだけ出す。
+      // 残り日数が数でない・無いときは出す。出さないときは、出ていたコードも片付ける(枠だけ残さない)
+      var showRenew = !valid || !(typeof res.daysLeft === 'number' && res.daysLeft > CONFIG.RENEW_BTN_DAYS);
+      $('btnCodeMember').style.display = showRenew ? '' : 'none';
+      $('codeBoxMember').style.display = showRenew ? '' : 'none';
+      if (!showRenew && state.codeExpiresAt) stopCode();
       showView('card');
       // 登録・更新が済んだら、出していたコードは片付ける
       if (valid && state.codeExpiresAt && state.prevExpiry !== undefined && state.prevExpiry !== res.expiry) stopCode();
