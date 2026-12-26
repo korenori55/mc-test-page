@@ -12,7 +12,8 @@
   /* 配色・文字の大きさ・字間・余白は Codex の「グレージュ・シグネチャー」案の明るい側の値(2026-12-18 ユーザー決定)。
      カードの白い文字はコントラスト比 4.5 に届かない(2.7〜3.8)が、承知のうえでこの色にしている。色は濃くしない。
      ダークモードの切り替えはしない。
-     未加入の「ご案内」画面(#viewNone)だけは、2026-12-26 に字を濃く・大きくした(この <style> の最後の上書き)。 */
+     未加入の「ご案内」画面(#viewNone)だけは、2026-12-26 に字を濃く・大きくした(この <style> の最後の上書き)。
+     会員証(#viewCard)も 2026-12-26 に字を大きくした(最後の上書き)。カードの色は変えていない。 */
   :root {
     color-scheme: light;
     --paper: #faf8f5; --ink: #514943; --muted: #81766e; --line: #e7dfd7; --accent: #8d7664; --panel: #a68e7c;
@@ -253,6 +254,244 @@
     outline: 3px solid var(--ink);
     outline-offset: 3px;
   }
+
+  /* ---- 会員証(有効・期限切れ)の画面だけの上書き(2026-12-26 ユーザー決定。Codex の「案1」の値のまま)
+     「会員証もご案内と同じく見やすく」への対応。配置とカードの色はそのままで、字を大きく・太くする。
+     効くのは #viewCard の中だけ。未加入の「ご案内」(#viewNone)と、ほかの画面には効かない。
+     上の「グレージュ・シグネチャー」案の値(12-18 の値)と、注記の 8px は、会員証の画面については、ここの値に改めた。
+     値を変えるときは、ここだけを直す。出典は docs/kaiinsho_minaoshi_20261226/an1.css。 */
+  #viewCard .card {
+    padding: 22px 18px 0;
+  }
+
+  #viewCard .card-head {
+    gap: 10px;
+    align-items: flex-start;
+  }
+  #viewCard .card-head > div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  #viewCard .card-head .en {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  #viewCard .card-head .tier {
+    font-size: 12px;
+    font-weight: 600;
+    line-height: 1.6;
+    letter-spacing: .2px;
+    margin-top: 7px;
+  }
+  #viewCard .status {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    padding: 3px 8px;
+    opacity: 1;
+  }
+
+  #viewCard .card-center {
+    gap: 12px;
+    flex-wrap: wrap;
+    margin: 22px 0 12px;
+    min-height: 84px;
+  }
+  #viewCard .benefit {
+    min-width: 0;
+  }
+  #viewCard .benefit .lbl {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    margin-bottom: 6px;
+  }
+  #viewCard .benefit .rate {
+    font-size: 66px;
+    font-weight: 400;
+    letter-spacing: -2px;
+  }
+  #viewCard .benefit .pct {
+    font-size: 24px;
+  }
+  #viewCard .benefit .pct small {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  #viewCard .benefit-unknown {
+    font-size: 14px;
+    letter-spacing: 0;
+    line-height: 1.7;
+  }
+  #viewCard .logo {
+    width: 94px;
+    max-width: 100%;
+    flex: 0 0 auto;
+    transform: none;
+  }
+  #viewCard .expired-big {
+    font-size: 32px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  #viewCard .card.expired .logo {
+    opacity: .55;
+  }
+
+  #viewCard .excl-note {
+    font-size: 14px;
+    font-weight: 500;
+    line-height: 1.65;
+    letter-spacing: 0;
+    opacity: 1;
+    margin: 0 0 16px;
+    text-wrap: wrap;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+
+  #viewCard .expiry,
+  #viewCard .cardno {
+    margin: 0 -18px;
+    padding: 14px 18px;
+    gap: 6px 10px;
+    flex-wrap: wrap;
+  }
+  #viewCard .expiry .lbl,
+  #viewCard .cardno .lbl {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    flex-shrink: 0;
+  }
+  #viewCard .expiry .val {
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
+  #viewCard .expiry .date {
+    font-size: 20px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: .5px;
+  }
+  #viewCard .expiry .until {
+    font-size: 12px;
+    margin-left: 4px;
+  }
+  #viewCard .cardno .num {
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: .5px;
+    overflow-wrap: anywhere;
+  }
+  #viewCard .left {
+    margin: 0 -18px;
+    padding: 10px 18px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0;
+  }
+  #viewCard .clinic {
+    padding: 10px 0 14px;
+    font-size: 12px;
+    letter-spacing: .2px;
+    overflow-wrap: anywhere;
+  }
+
+  #viewCard .guidance,
+  #viewCard .panel {
+    font-size: 16px;
+    line-height: 1.85;
+    letter-spacing: 0;
+    color: #514943;
+    overflow-wrap: anywhere;
+  }
+  #viewCard .guidance {
+    padding: 22px 0;
+  }
+  #viewCard .panel h2 {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: .3px;
+  }
+  #viewCard .small {
+    font-size: 14px;
+    color: #655b53;
+    letter-spacing: 0;
+  }
+  #viewCard .btn.sub {
+    min-height: 48px;
+    padding: 12px;
+    font-size: 15px;
+    font-weight: 600;
+    line-height: 1.65;
+    letter-spacing: 0;
+    color: #655b53;
+    background: transparent;
+    border-color: #b9aca0;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  #viewCard .codebox {
+    padding: 16px 12px;
+    border-color: #b9aca0;
+  }
+  #viewCard .codebox .lbl,
+  #viewCard .codebox .remain {
+    font-size: 14px;
+    line-height: 1.7;
+    letter-spacing: 0;
+    color: #655b53;
+    overflow-wrap: anywhere;
+  }
+  #viewCard .codebox .code {
+    font-size: 44px;
+    font-weight: 400;
+    letter-spacing: 3px;
+    color: #514943;
+  }
+
+  /* ---- 会員証の「お名前」の行(2026-12-26 ユーザー決定。会員証に氏名フリガナを出す)
+     診察券番号の行のすぐ下(「あと◯日」の行の上)。案1の診察券番号の行と同じ作り(罫線・余白・ラベル 12px・値 18px)で、値はゴシック体。
+     長い名前は折り返す(切らない・はみ出させない)。フリガナが無ければ行ごと出さない。
+     効くのは #viewCard の中だけ。案1には無い行なので、上の上書きのあとに置く。 */
+  #viewCard .cardname {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin: 0 -18px;
+    padding: 14px 18px;
+    border-top: 1px solid #ffffff40;
+  }
+  #viewCard .cardname .lbl {
+    font-size: 12px;
+    font-weight: 600;
+    letter-spacing: .3px;
+    flex-shrink: 0;
+  }
+  #viewCard .cardname .name {
+    min-width: 0;
+    max-width: 100%;
+    margin-left: auto;
+    font-family: "Hiragino Kaku Gothic ProN", "Yu Gothic", sans-serif;
+    font-size: 18px;
+    font-weight: 600;
+    line-height: 1.5;
+    letter-spacing: .5px;
+    text-align: right;
+    overflow-wrap: anywhere;
+  }
 </style>
 </head>
 <body>
@@ -300,6 +539,10 @@
       <div class="cardno" id="cardNoRow" style="display:none">
         <span class="lbl">診察券番号</span>
         <span class="num" id="cardNoText"></span>
+      </div>
+      <div class="cardname" id="kanaRow" style="display:none">
+        <span class="lbl" id="kanaLabel"></span>
+        <span class="name" id="kanaText"></span>
       </div>
       <div class="left" id="daysLeft"></div>
       <div class="now">
@@ -387,6 +630,10 @@
     // 割引の対象外の商品がある旨の注記(2026-12-25 追加)。文言はここ1か所。有効の会員証(割引率の下)と、未加入のご案内に出す。
     // 期限切れのカードには出さない。対象外の商品名は未決なので、具体名は書かない。空にすると出さない
     EXCLUDE_NOTE: '※一部対象外の商品あり',
+    // 会員証の「お名前」の行(2026-12-26 追加。診察券番号の行のすぐ下)。値は「氏名フリガナ + NAME_SUFFIX」(例: ハナフサ ハナコ 様)。
+    // ラベルと「様」の文言はここ1か所。フリガナ(API が返す本人の行のもの)が無ければ、行ごと出さない
+    NAME_LABEL: 'お名前',
+    NAME_SUFFIX: ' 様',
     SHOW_PURCHASE_CLINIC: false, // true にすると「ご登録院」を会員証に出す(API 側の SHOW_CLINIC も true にする)
     WARN_DAYS: 30,               // 期限がこの日数以内になったら「あと◯日」を出す
     ALLOW_MOCK: false            // 公開する場所では false のまま(?mock= を無効にする)
@@ -450,16 +697,18 @@
     if (!m) return '00123';
     return m[1] === 'none' ? '' : m[1];
   }
+  // 見本の氏名フリガナ(架空)。有効・期限切れの見本の「お名前」の行に出る
+  var MOCK_KANA = 'ハナフサ ハナコ';
   function mockApi(action) {
     return new Promise(function (resolve) {
       setTimeout(function () {
         if (action === 'issueCode') { resolve({ ok: true, code: '482915', expiresAt: Date.now() + 10 * 60000, ttlMin: 10, serverTime: Date.now() }); return; }
         var kind = state.mock;
         if (kind === 'error') { resolve({ ok: false, error: 'server_error' }); return; }
-        var plan = mockPlan(), cardNo = mockCardNo();
-        if (kind === 'valid') resolve({ ok: true, state: 'valid', expiry: ymdOffset(300), clinic: 'テスト院', daysLeft: 300, plan: plan, cardNo: cardNo, plans: MOCK_PLANS });
-        else if (kind === 'soon') resolve({ ok: true, state: 'valid', expiry: ymdOffset(12), clinic: 'テスト院', daysLeft: 12, plan: plan, cardNo: cardNo, plans: MOCK_PLANS });
-        else if (kind === 'expired') resolve({ ok: true, state: 'expired', expiry: ymdOffset(-20), clinic: 'テスト院', daysLeft: -20, plan: plan, cardNo: cardNo, plans: MOCK_PLANS });
+        var plan = mockPlan(), cardNo = mockCardNo(), kana = MOCK_KANA;
+        if (kind === 'valid') resolve({ ok: true, state: 'valid', expiry: ymdOffset(300), clinic: 'テスト院', daysLeft: 300, plan: plan, cardNo: cardNo, kana: kana, plans: MOCK_PLANS });
+        else if (kind === 'soon') resolve({ ok: true, state: 'valid', expiry: ymdOffset(12), clinic: 'テスト院', daysLeft: 12, plan: plan, cardNo: cardNo, kana: kana, plans: MOCK_PLANS });
+        else if (kind === 'expired') resolve({ ok: true, state: 'expired', expiry: ymdOffset(-20), clinic: 'テスト院', daysLeft: -20, plan: plan, cardNo: cardNo, kana: kana, plans: MOCK_PLANS });
         else resolve({ ok: true, state: 'none', expiry: '', clinic: '', daysLeft: null, plans: MOCK_PLANS });
       }, 300);
     });
@@ -527,6 +776,12 @@
   function cleanCardNo(v) {
     return (typeof v === 'string' && /^[0-9A-Za-z][0-9A-Za-z\-]{0,19}$/.test(v)) ? v : '';
   }
+  // ---- 氏名フリガナ(2026-12-26: 会員証の「お名前」の行に出す)。API の値が、台帳の決まりの形
+  //      (全角カタカナ・長音「ー」・中点「・」・半角の空白、先頭はカタカナ、40文字まで)の文字列のときだけ使う。それ以外は ''
+  //      直して使うことはしない(台帳に入っているフリガナと違うものを出さないため)
+  function cleanKana(v) {
+    return (typeof v === 'string' && /^[\u30A1-\u30FA][\u30A1-\u30FA\u30FC\u30FB ]{0,39}$/.test(v)) ? v : '';
+  }
   // 未加入の案内に、年会費と割引率を出す(API が返したプランを1行ずつ。今は1種類なので1行)
   function renderPlanTable(plans) {
     var box = $('planTable');
@@ -566,6 +821,10 @@
       // 対象外の商品がある旨の注記は、割引率を出しているとき(有効でプランが分かるとき)だけ。期限切れには出さない
       $('exclNoteCard').textContent = (valid && plan) ? CONFIG.EXCLUDE_NOTE : '';
       $('expiryDate').textContent = dotDate(res.expiry);   // 例: 2027.12.17
+      // お名前(氏名フリガナ + 様)。フリガナが無い・形が違うときは、行ごと出さない。値は textContent で入れる
+      var kana = cleanKana(res.kana);
+      $('kanaText').textContent = kana ? (kana + CONFIG.NAME_SUFFIX) : '';
+      $('kanaRow').style.display = kana ? '' : 'none';
       // 診察券番号(会計のときに受付が診察券と見比べる)。番号が無い・形が違うときは、行ごと出さない
       var cardNo = cleanCardNo(res.cardNo);
       $('cardNoText').textContent = cardNo;
@@ -586,9 +845,11 @@
       // プラン変更(とその取消)は期限が変わらないので、有効のままプランが変わったときも片付ける
       if (valid && state.codeExpiresAt && state.prevState === 'valid' && state.prevPlanKey !== planKey) stopCode();
     } else {
-      // 未加入の画面には診察券番号を出さない(前に出していた番号も消しておく)
+      // 未加入の画面には診察券番号とお名前を出さない(前に出していたものも消しておく)
       $('cardNoText').textContent = '';
       $('cardNoRow').style.display = 'none';
+      $('kanaText').textContent = '';
+      $('kanaRow').style.display = 'none';
       renderPlanTable(res.plans);
       $('exclNoteNone').textContent = CONFIG.EXCLUDE_NOTE;
       showView('none');
@@ -715,6 +976,7 @@
     $('tagline').textContent = CONFIG.TAGLINE || '';
     $('cardTitle').textContent = $('cardTitleNone').textContent = CONFIG.CARD_TITLE;
     $('benefitLabel').textContent = CONFIG.BENEFIT_LABEL;
+    $('kanaLabel').textContent = CONFIG.NAME_LABEL;
     $('noneLead').textContent = CONFIG.NONE_LEAD;
     document.title = CONFIG.CARD_TITLE;
     tickClock(); setInterval(tickClock, 250);
