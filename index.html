@@ -11,7 +11,8 @@
 <style>
   /* 配色・文字の大きさ・字間・余白は Codex の「グレージュ・シグネチャー」案の明るい側の値(2026-12-18 ユーザー決定)。
      カードの白い文字はコントラスト比 4.5 に届かない(2.7〜3.8)が、承知のうえでこの色にしている。色は濃くしない。
-     ダークモードの切り替えはしない。 */
+     ダークモードの切り替えはしない。
+     未加入の「ご案内」画面(#viewNone)だけは、2026-12-26 に字を濃く・大きくした(この <style> の最後の上書き)。 */
   :root {
     color-scheme: light;
     --paper: #faf8f5; --ink: #514943; --muted: #81766e; --line: #e7dfd7; --accent: #8d7664; --panel: #a68e7c;
@@ -169,6 +170,88 @@
     .expired-big { font-size: 34px; letter-spacing: 2px; }
     .codebox .code { font-size: 40px; letter-spacing: 3px; }
     .sample span { font-size: 68px; }
+  }
+
+  /* ---- 未加入の「ご案内」画面だけの上書き(2026-12-26 ユーザー決定。Codex の「案1 落ち着く標準」の値のまま)
+     ただし、押せない間のボタンの薄さだけは案1の 1 から .5 に変えた(同日のユーザー決定)。
+     「ご案内の画面が全体的にうすい」への対応。配置はそのままで、字を濃く・大きくする。
+     効くのは #viewNone の中だけ。有効・期限切れの会員証(#viewCard)と、ほかの画面には効かない。
+     上の「グレージュ・シグネチャー」案の値は、ご案内の画面については、ここの値に改めた。値を変えるときは、ここだけを直す。 */
+  #viewNone {
+    --ink: #514943;
+    --muted: #655b53;
+    --accent: #655b53;
+    --line: #c7bbb0;
+    --panel: #655b53;
+    color: var(--ink);
+  }
+  #viewNone .card.plain {
+    border-color: var(--line);
+  }
+  #viewNone .card.plain .en {
+    font-size: 12px;
+    letter-spacing: 1.5px;
+  }
+  #viewNone .card.plain .title {
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: 1px;
+  }
+  #viewNone .card.plain .msg {
+    font-size: 16px;
+    font-weight: 500;
+    letter-spacing: 0;
+  }
+  #viewNone .panel {
+    font-size: 16px;
+    line-height: 1.85;
+    letter-spacing: 0;
+  }
+  #viewNone .panel h2 {
+    font-size: 20px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+  #viewNone .panel > p {
+    margin: 12px 0;
+  }
+  #viewNone .small,
+  #viewNone .codebox .lbl,
+  #viewNone .codebox .remain {
+    color: var(--muted);
+    font-size: 14px;
+    line-height: 1.8;
+    letter-spacing: 0;
+  }
+  #viewNone .plans {
+    margin: 16px 0 12px;
+    padding: 10px 0;
+  }
+  #viewNone .plans .plan-row {
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    font-size: 16px;
+    line-height: 1.7;
+  }
+  #viewNone .plans .plan-row strong {
+    font-weight: 700;
+  }
+  #viewNone #btnCodeNone {
+    min-height: 56px;
+    padding: 14px 10px;
+    background: var(--panel);
+    color: #fff;
+    font-size: 16px;
+    font-weight: 600;
+    line-height: 1.6;
+    letter-spacing: 0;
+  }
+  #viewNone #btnCodeNone:disabled {
+    opacity: .5; /* 案1は 1。押せない間は以前と同じ薄さに戻した(2026-12-26 ユーザー決定) */
+  }
+  #viewNone #btnCodeNone:focus-visible {
+    outline: 3px solid var(--ink);
+    outline-offset: 3px;
   }
 </style>
 </head>
